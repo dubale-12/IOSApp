@@ -383,11 +383,27 @@ HISTORY_LABELS = {
 }
 
 st.subheader(HISTORY_TITLE[lang])
-
+search_disease = st.text_input(
+    "🔍 Search by Disease Name"
+)
+search_date = st.date_input(
+    "📅 Search by Date",
+    value=None,
+    format="YYYY-MM-DD"
+)
 if history:
     labels = HISTORY_LABELS[lang]
 
-    for record in reversed(history):
+    filtered_history = [
+    record for record in history
+    if search_disease.lower() in record["disease"].lower()
+    and (
+        search_date is None
+        or record["date"].startswith(str(search_date))
+    )
+]
+
+    for record in reversed(filtered_history):
         with st.container(border=True):
             st.write(f"**{labels['disease']}:** {record['disease']}")
             st.write(f"**{labels['confidence']}:** {record['confidence']}%")
