@@ -208,14 +208,17 @@ uploaded_file = st.file_uploader(
     type=["jpg", "jpeg", "png"],
     key="leaf_image"
 )
+camera_image = st.camera_input(
+    "📷 Take a Mango Leaf Photo"
+)
+image_source = uploaded_file if uploaded_file is not None else camera_image
 
 st.caption(T["instructions"])
 
 
-if uploaded_file is not None:
+if image_source is not None:
 
-    image = Image.open(uploaded_file).convert("RGB")
-
+    image = Image.open(image_source).convert("RGB")
     col1, col2 = st.columns(2)
 
     with col1:
@@ -247,15 +250,15 @@ if uploaded_file is not None:
         try:
             with st.spinner(T["spinner"]):
 
-                uploaded_file.seek(0)
+                image_source.seek(0)
 
                 disease, confidence = predict_disease(
-                    uploaded_file
-                )
+    image_source
+)
                 save_prediction(
     disease,
     confidence,
-    uploaded_file.name
+    image_source.name
 )
 
             # Get information in selected language
