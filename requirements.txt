@@ -1,4 +1,3 @@
-
 streamlit
 tensorflow
 numpy
@@ -6,3 +5,8 @@ pandas
 pillow
 scikit-learn
 matplotlib
+fastapi
+uvicorn
+requests
+reportlab
+python-multipart
