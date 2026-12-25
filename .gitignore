@@ -5,3 +5,5 @@ prediction_history.json
 dataset/
 dataset_split/
 .ipynb_checkpoints/
+.streamlit/secrets.toml
+feedback.json
