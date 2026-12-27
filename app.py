@@ -278,6 +278,48 @@ def save_feedback(name, email, category, message):
 
     with open(feedback_file, "w", encoding="utf-8") as file:
         json.dump(feedback_data, file, indent=4, ensure_ascii=False)
+        # Load Feedback Function
+def load_feedback():
+
+    feedback_file = "feedback.json"
+
+    try:
+        with open(feedback_file, "r", encoding="utf-8") as file:
+            feedback_data = json.load(file)
+
+        return feedback_data
+
+    except (FileNotFoundError, json.JSONDecodeError):
+        return []
+    # Save Admin Response
+def save_admin_response(feedback_index, response):
+
+    feedback_file = "feedback.json"
+
+    try:
+        with open(feedback_file, "r", encoding="utf-8") as file:
+            feedback_data = json.load(file)
+    except (FileNotFoundError, json.JSONDecodeError):
+        feedback_data = []
+
+    if 0 <= feedback_index < len(feedback_data):
+
+        feedback_data[feedback_index]["admin_response"] = response
+        feedback_data[feedback_index]["response_date"] = datetime.now().strftime(
+            "%Y-%m-%d %H:%M:%S"
+        )
+
+        with open(feedback_file, "w", encoding="utf-8") as file:
+            json.dump(
+                feedback_data,
+                file,
+                indent=4,
+                ensure_ascii=False
+            )
+
+        return True
+
+    return False
         # Image Comparison Page
 if page == "Image Comparison":
 
@@ -337,6 +379,7 @@ if page == "Image Comparison":
             except Exception as error:
                 st.error(f"Comparison failed: {error}")
     st.stop()
+
 # Contact & Feedback Page
 if page == "Contact & Feedback":
 
@@ -349,7 +392,6 @@ if page == "Contact & Feedback":
     with st.form("feedback_form"):
 
         name = st.text_input("Your Name")
-
         email = st.text_input("Email Address")
 
         category = st.selectbox(
@@ -385,7 +427,57 @@ if page == "Contact & Feedback":
                 "Thank you! Your feedback has been saved successfully."
             )
 
+    # View Admin Responses
+    st.divider()
+    st.subheader("📬 Admin Responses")
+
+    feedback_records = load_feedback()
+
+    user_email = st.text_input(
+        "Enter your email to check responses",
+        key="check_response_email"
+    )
+
+    if st.button("Check My Responses"):
+
+        if not user_email.strip():
+
+            st.warning("Please enter your email address.")
+
+        else:
+
+            matched_feedback = [
+                item for item in feedback_records
+                if item.get("email", "").strip().lower()
+                == user_email.strip().lower()
+                and item.get("admin_response", "").strip()
+            ]
+
+            if matched_feedback:
+
+                for index, item in enumerate(matched_feedback, 1):
+
+                    st.success(f"Response {index}")
+
+                    st.write("**Your Message:**")
+                    st.write(item.get("message", ""))
+
+                    st.write("**Admin Response:**")
+                    st.info(item.get("admin_response", ""))
+
+                    st.caption(
+                        "Response Date: "
+                        + item.get("response_date", "N/A")
+                    )
+
+            else:
+
+                st.info(
+                    "No admin responses found for this email yet."
+                )
+
     st.stop()
+
 # Admin Dashboard Page
 if page == "Admin Dashboard":
 
@@ -415,6 +507,7 @@ if page == "Admin Dashboard":
 
         st.stop()
 
+    # User Feedback Management
     # Admin Dashboard Content
     st.success("Welcome, Administrator!")
 
@@ -447,6 +540,61 @@ if page == "Admin Dashboard":
         st.bar_chart(disease_counts)
     else:
         st.info("No prediction records available.")
+
+    # User Feedback Management
+    st.divider()
+    st.subheader("📩 User Feedback")
+
+    feedback_data = load_feedback()
+    st.metric("Total Feedback", len(feedback_data))
+
+    if feedback_data:
+        for index in range(len(feedback_data) - 1, -1, -1):
+            feedback = feedback_data[index]
+
+            with st.expander(
+                f"Feedback {len(feedback_data) - index} - "
+                f"{feedback.get('category', 'General')}"
+            ):
+                st.write("**Name:**", feedback.get("name", "N/A"))
+                st.write("**Email:**", feedback.get("email", "N/A"))
+                st.write("**Category:**", feedback.get("category", "N/A"))
+                st.write("**Message:**", feedback.get("message", "N/A"))
+                st.write("**Date:**", feedback.get("date", "N/A"))
+
+                st.divider()
+                st.write("### Admin Response")
+
+                old_response = feedback.get("admin_response", "")
+
+                response = st.text_area(
+                    "Write your response",
+                    value=old_response,
+                    key=f"admin_response_{index}"
+                )
+
+                if st.button(
+                    "Send Response",
+                    key=f"send_response_{index}",
+                    type="primary"
+                ):
+                    if response.strip():
+                        if save_admin_response(index, response.strip()):
+                            st.success("Response saved successfully!")
+                            st.rerun()
+                        else:
+                            st.error("Failed to save response.")
+                    else:
+                        st.warning("Please write a response first.")
+
+                if old_response:
+                    st.info(f"Previous Response: {old_response}")
+                    st.caption(
+                        "Response Date: "
+                        + feedback.get("response_date", "N/A")
+                    )
+    else:
+        st.info("No feedback submitted yet.")
 
     st.subheader("📡 API Status")
 
@@ -586,7 +734,21 @@ if page == "Disease Library":
         "supported by this AI classifier."
     )
 
+    
+if page == "Disease Library":
+
+    st.title("📚 Mango Disease Library")
+
+    st.info(
+        "Learn about the 8 mango leaf disease classes "
+        "supported by this AI classifier."
+    )
+
     for disease_name, translations in DISEASE_INFO.items():
+        # Ignore malformed top-level metadata entries (for example, a stray
+        # "treatment" list) so only disease records are rendered here.
+        if not isinstance(translations, dict) or lang not in translations:
+            continue
 
         info = translations[lang]
 
@@ -609,10 +771,18 @@ if page == "Disease Library":
                 for prevention in info["prevention"]:
                     st.markdown(f"- {prevention}")
 
+            st.divider()
+
+            st.markdown("### 💊 Treatment")
+
+            for treatment in info.get("treatment", []):
+                st.markdown(f"- {treatment}")
+
     st.stop()
+
 # Clear uploaded image
 def clear_upload():
-    st.session_state["leaf_image"] = None
+    pass
 
 # Home Page
 if page == "Home":
@@ -632,8 +802,9 @@ if page == "Home":
 
     st.write("This system recognizes 8 classes of mango leaves:")
 
-    for disease_name in DISEASE_INFO:
-        st.write(f"- {DISEASE_INFO[disease_name][lang]['name']}")
+    for disease_name, translations in DISEASE_INFO.items():
+        if isinstance(translations, dict) and lang in translations:
+            st.write(f"- {translations[lang]['name']}")
 
     st.stop()
 
@@ -753,7 +924,7 @@ if page == "Classification":
                             min(float(prediction["confidence"]) / 100, 1.0)
                         )
                     )
-                                    # Prediction Sharing
+                # Prediction Sharing
                 st.subheader("📤 Share Prediction")
 
                 share_text = "🥭 Mango Disease Classification Result\n\n"
@@ -824,6 +995,13 @@ if page == "Classification":
 
                     for prevention in info["prevention"]:
                         st.markdown(f"- {prevention}")
+                # Treatment Recommendation
+                st.divider()
+
+                st.markdown("### 💊 Treatment Recommendation")
+
+                for treatment in info.get("treatment", []):
+                    st.markdown(f"- {treatment}")
 
                 # Healthy or disease warning
                 if disease == "Healthy":
